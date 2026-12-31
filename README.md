@@ -19,6 +19,7 @@ Claude Code ── Anthropic /v1/messages (SSE) ──▶ OALink ── OpenAI /
 |---|---|
 | `oalink.mjs` | 全部实现；部署只需要这一个文件 |
 | `oalink.test.mjs` | `node:test` 测试，无第三方依赖 |
+| `start-oalink.ps1` / `start-oalink.sh` | 一键启动脚本：检查 Node、后台启动、等待健康检查（Windows / Linux·macOS） |
 | `run-oalink.ps1` | Windows 任务计划程序使用的隐藏启动脚本，把日志写入 `logs/` |
 | `watchdog-oalink.ps1` | Windows 看门狗脚本：探测 `/healthz`，OALink 未运行或无响应时自动重启任务 |
 | `Dockerfile` / `compose.yaml` / `.dockerignore` | 容器化部署：镜像只包含 `oalink.mjs`，配置在运行时注入 |
@@ -30,7 +31,25 @@ Claude Code ── Anthropic /v1/messages (SSE) ──▶ OALink ── OpenAI /
 
 需要 Node.js 20+。
 
-### 1. 启动代理
+### 一键启动（推荐）
+
+在项目目录运行对应平台的脚本即可：
+
+```powershell
+# Windows（PowerShell）
+.\start-oalink.ps1
+```
+
+```bash
+# Linux / macOS
+./start-oalink.sh
+```
+
+脚本会自动完成：首次运行从 `.env.example` 生成 `.env` 并打开/提示编辑；检查 Node.js 版本；在后台启动 `node --env-file=.env oalink.mjs`，日志写入 `logs/`；等待 `/healthz` 通过后打印服务地址；如果 OALink 已在运行则直接提示，不会重复启动。
+
+> PowerShell 默认执行策略可能拦截本地 `.ps1`，如遇拦截可运行 `powershell -ExecutionPolicy Bypass -File .\start-oalink.ps1`。
+
+### 1. 启动代理（手动方式）
 
 PowerShell：
 
