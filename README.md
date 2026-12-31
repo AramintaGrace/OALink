@@ -224,6 +224,7 @@ Claude Code ── POST /v1/messages (Anthropic 格式) ──▶ OALink ── 
 | `.env.example` | 环境变量示例（复制为 `.env` 后填写自己的密钥） |
 | `.gitattributes` | 保证 `.sh` / `.service` / `.plist` 在所有平台都是 LF 换行，`.ps1` 为 CRLF |
 | `.gitignore` | 防止 `.env`、密钥、日志等本地敏感信息被提交 |
+| `LICENSE` | MIT 许可证 |
 | `README.md` / `README.en.md` | 中文 / 英文文档 |
 
 ## 环境变量
@@ -465,3 +466,7 @@ node --test oalink.test.mjs
 - **仅修复 `stream_options`**：除该字段外，不对 400/422 做参数降级重试；不做网络错误重试。
 - **`count_tokens` 是估算**：不调用上游 tokenizer，也不访问上游接口。
 - **不读取系统 HTTP 代理环境变量**：Node 原生 `fetch` 默认不走 `HTTP_PROXY`/`HTTPS_PROXY`；需要网络层代理时请在操作系统或容器层配置。
+
+## 许可证
+
+本项目采用 [MIT 许可证](LICENSE)。

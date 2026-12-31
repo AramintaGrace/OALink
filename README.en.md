@@ -224,6 +224,7 @@ Claude Code ── POST /v1/messages (Anthropic) ──▶ OALink ── POST /c
 | `.env.example` | Example environment variables (copy to `.env` and fill in your own keys) |
 | `.gitattributes` | Keeps `.sh` / `.service` / `.plist` LF on every platform and `.ps1` CRLF |
 | `.gitignore` | Keeps `.env`, keys, logs and other local secrets out of the repository |
+| `LICENSE` | MIT License |
 | `README.md` / `README.en.md` | Chinese / English documentation |
 
 ## Environment Variables
@@ -465,3 +466,7 @@ Coverage:
 - **Only `stream_options` is repaired**: no other parameter downgrade/retry on 400/422; no retries on network errors.
 - **`count_tokens` is an estimate**: no upstream tokenizer is invoked and the upstream API is not called.
 - **System HTTP proxy variables are not read**: Node's native `fetch` does not use `HTTP_PROXY`/`HTTPS_PROXY` by default; configure a proxy at the OS or container layer if needed.
+
+## License
+
+This project is licensed under the [MIT License](LICENSE).
