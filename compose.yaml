@@ -1,0 +1,26 @@
+services:
+  oalink:
+    build: .
+    image: oalink:1.0.0
+    container_name: oalink
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      # Inside the container we must listen on all interfaces for the port
+      # mapping to work; the host side is bound to loopback only.
+      OALINK_HOST: 0.0.0.0
+      OALINK_PORT: "8787"
+    ports:
+      # Reachable only from the server itself (Claude Code on the host).
+      - "127.0.0.1:8787:8787"
+    dns:
+      # The hotspot/upstream DNS returns unreachable IPs for the upstream host;
+      # resolve through public resolvers so Node's fetch does not pick a dead IP.
+      - 223.5.5.5
+      - 119.29.29.29
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

@@ -1,0 +1,38 @@
+# ---- 密钥与本地配置（绝不提交）----
+.env
+.env.*
+!.env.example
+
+# 任何名称里带 key / secret / token / credential 的文件
+*[Kk]ey*
+*[Ss]ecret*
+*[Tt]oken*
+*credential*
+!.env.example
+
+# 证书与私钥
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+id_rsa*
+id_ed25519*
+.ssh/
+
+# ---- 运行时产物 ----
+logs/
+*.log
+logs.old/
+node_modules/
+coverage/
+*.tmp
+*.bak
+
+# ---- 编辑器 / 系统 ----
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini

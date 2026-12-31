@@ -1,0 +1,15 @@
+.env
+.env.*
+!.env.example
+.git
+.gitignore
+logs/
+node_modules/
+*.log
+run-oalink.ps1
+Dockerfile
+.dockerignore
+compose.yaml
+docker-compose.yml
+README.md
+oalink.test.mjs
