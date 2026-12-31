@@ -147,6 +147,52 @@ Register-ScheduledTask -TaskName 'OALink-Watchdog' -Action $action -Trigger @($a
 
 The watchdog only writes to `logs\watchdog.log` when it restarts OALink or fails to recover; it exits silently when healthy. Both tasks run as `SYSTEM`, so `127.0.0.1:8787` is available after boot without logging in.
 
+### Linux background service (systemd, optional)
+
+`oalink.service` is a systemd unit that reads configuration from `.env` in the project directory and restarts on failure (`Restart=on-failure`). Run from the project directory:
+
+```bash
+sudo sed "s|/opt/oalink|$PWD|g; s|/usr/bin/node|$(command -v node)|g" oalink.service > /etc/systemd/system/oalink.service
+sudo systemctl daemon-reload
+sudo systemctl enable --now oalink
+```
+
+Managing it:
+
+```bash
+systemctl status oalink        # status
+journalctl -u oalink -f        # logs
+sudo systemctl restart oalink  # restart
+```
+
+### macOS background service (launchd, optional)
+
+`com.oalink.proxy.plist` is a launchd user agent: it starts at login and is relaunched if it exits, with logs in `logs/oalink.*.log`. Run from the project directory:
+
+```bash
+mkdir -p ~/Library/LaunchAgents logs
+sed "s|/opt/oalink|$PWD|g; s|/usr/local/bin/node|$(command -v node)|g" \
+  com.oalink.proxy.plist > ~/Library/LaunchAgents/com.oalink.proxy.plist
+launchctl load -w ~/Library/LaunchAgents/com.oalink.proxy.plist
+```
+
+Managing it:
+
+```bash
+launchctl list | grep com.oalink.proxy      # status
+launchctl unload ~/Library/LaunchAgents/com.oalink.proxy.plist  # stop
+```
+
+### Platform support at a glance
+
+`oalink.mjs` itself only uses standard Node.js APIs (`node:http`, `fetch`, `node:crypto`) with no platform-specific code, so it runs directly on Windows, Linux and macOS; the only platform difference is how the background service is registered.
+
+| OS | One-click start | Manual start | Background service |
+|---|---|---|---|
+| Windows | `.\start-oalink.ps1` | `node --env-file=.env oalink.mjs` | Task Scheduler `run-oalink.ps1` + watchdog `watchdog-oalink.ps1` |
+| Linux | `./start-oalink.sh` | `node --env-file=.env oalink.mjs` | systemd `oalink.service` (or Docker Compose) |
+| macOS | `./start-oalink.sh` | `node --env-file=.env oalink.mjs` | launchd `com.oalink.proxy.plist` |
+
 ## Features
 
 Claude Code only speaks the Anthropic protocol: it sends `POST /v1/messages` (Anthropic format). OALink translates it into `POST /chat/completions` (OpenAI format) for the OpenAI-compatible upstream you configured, then translates the upstream's OpenAI response back into Anthropic format and hands it to Claude Code as an Anthropic SSE event stream. So from the upstream's point of view, OALink makes it "look like an Anthropic endpoint" — the typical use case is **exposing the OpenCode (OpenCode Go / Zen) API to Claude Code**: put OpenCode's `OPENAI_BASE_URL`, `OPENAI_API_KEY`, `OPENAI_MODEL` (and `OALINK_SESSION_HEADER=x-opencode-session`) in `.env`, point Claude Code at the local OALink, and you never have to care that the upstream speaks OpenAI's protocol.
@@ -170,10 +216,13 @@ Claude Code ── POST /v1/messages (Anthropic) ──▶ OALink ── POST /c
 | `oalink.mjs` | The entire implementation; the only file needed for deployment |
 | `oalink.test.mjs` | `node:test` tests, no third-party dependencies |
 | `start-oalink.ps1` / `start-oalink.sh` | One-click start scripts: check Node, start in background, wait for health check (Windows / Linux·macOS) |
+| `oalink.service` | Linux systemd service unit |
+| `com.oalink.proxy.plist` | macOS launchd agent configuration |
 | `run-oalink.ps1` | Hidden launcher used by Windows Task Scheduler; writes logs to `logs/` |
 | `watchdog-oalink.ps1` | Windows watchdog: probes `/healthz` and restarts the OALink task when it is not running or unresponsive |
 | `Dockerfile` / `compose.yaml` / `.dockerignore` | Container deployment: the image contains only `oalink.mjs`; configuration is injected at runtime |
 | `.env.example` | Example environment variables (copy to `.env` and fill in your own keys) |
+| `.gitattributes` | Keeps `.sh` / `.service` / `.plist` LF on every platform and `.ps1` CRLF |
 | `.gitignore` | Keeps `.env`, keys, logs and other local secrets out of the repository |
 | `README.md` / `README.en.md` | Chinese / English documentation |
 

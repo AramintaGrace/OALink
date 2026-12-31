@@ -147,6 +147,52 @@ Register-ScheduledTask -TaskName 'OALink-Watchdog' -Action $action -Trigger @($a
 
 看门狗只在需要重启或恢复失败时写日志 `logs\watchdog.log`；正常时静默退出。两个任务均以 `SYSTEM` 运行，因此开机后无需登录即可提供 `127.0.0.1:8787` 服务。
 
+### Linux 常驻运行（systemd，可选）
+
+`oalink.service` 是 systemd 单元，配置从项目目录下的 `.env` 读取，崩溃后会自动重启（`Restart=on-failure`）。在项目目录执行：
+
+```bash
+sudo sed "s|/opt/oalink|$PWD|g; s|/usr/bin/node|$(command -v node)|g" oalink.service > /etc/systemd/system/oalink.service
+sudo systemctl daemon-reload
+sudo systemctl enable --now oalink
+```
+
+管理命令：
+
+```bash
+systemctl status oalink        # 查看状态
+journalctl -u oalink -f        # 查看日志
+sudo systemctl restart oalink  # 重启
+```
+
+### macOS 常驻运行（launchd，可选）
+
+`com.oalink.proxy.plist` 是 launchd 用户代理，登录后自动启动并在退出后重新拉起，日志写入 `logs/oalink.*.log`。在项目目录执行：
+
+```bash
+mkdir -p ~/Library/LaunchAgents logs
+sed "s|/opt/oalink|$PWD|g; s|/usr/local/bin/node|$(command -v node)|g" \
+  com.oalink.proxy.plist > ~/Library/LaunchAgents/com.oalink.proxy.plist
+launchctl load -w ~/Library/LaunchAgents/com.oalink.proxy.plist
+```
+
+管理命令：
+
+```bash
+launchctl list | grep com.oalink.proxy      # 查看状态
+launchctl unload ~/Library/LaunchAgents/com.oalink.proxy.plist  # 停止
+```
+
+### 三大系统适配对照
+
+OALink 本体 `oalink.mjs` 只使用 Node.js 标准能力（`node:http`、`fetch`、`node:crypto`），不含平台相关代码，Windows / Linux / macOS 均可直接运行；平台差异只体现在「常驻运行」的注册方式上。
+
+| 系统 | 一键启动 | 手动启动 | 常驻运行 |
+|---|---|---|---|
+| Windows | `.\start-oalink.ps1` | `node --env-file=.env oalink.mjs` | 任务计划程序 `run-oalink.ps1` + 看门狗 `watchdog-oalink.ps1` |
+| Linux | `./start-oalink.sh` | `node --env-file=.env oalink.mjs` | systemd `oalink.service`（或 Docker Compose） |
+| macOS | `./start-oalink.sh` | `node --env-file=.env oalink.mjs` | launchd `com.oalink.proxy.plist` |
+
 ## 功能介绍
 
 Claude Code 只认 Anthropic 协议，它发来的是 `POST /v1/messages`（Anthropic 格式）。OALink 把它翻译成 `POST /chat/completions`（OpenAI 格式）发给你配置的 OpenAI 兼容上游，再把上游返回的 OpenAI 响应翻译回 Anthropic 格式、以 Anthropic SSE 事件流的形式交给 Claude Code。所以对上游而言，OALink 让它「看起来像一个 Anthropic 接口」——典型用法就是把 **OpenCode（OpenCode Go / Zen）的 API 接口暴露给 Claude Code 使用**：在 `.env` 里填好 OpenCode 的 `OPENAI_BASE_URL`、`OPENAI_API_KEY`、`OPENAI_MODEL`（以及 `OALINK_SESSION_HEADER=x-opencode-session`），Claude Code 只需要指向本机 OALink 即可，无需关心上游是 OpenAI 兼容协议。
@@ -170,10 +216,13 @@ Claude Code ── POST /v1/messages (Anthropic 格式) ──▶ OALink ── 
 | `oalink.mjs` | 全部实现；部署只需要这一个文件 |
 | `oalink.test.mjs` | `node:test` 测试，无第三方依赖 |
 | `start-oalink.ps1` / `start-oalink.sh` | 一键启动脚本：检查 Node、后台启动、等待健康检查（Windows / Linux·macOS） |
+| `oalink.service` | Linux systemd 常驻服务单元 |
+| `com.oalink.proxy.plist` | macOS launchd 常驻代理配置 |
 | `run-oalink.ps1` | Windows 任务计划程序使用的隐藏启动脚本，把日志写入 `logs/` |
 | `watchdog-oalink.ps1` | Windows 看门狗脚本：探测 `/healthz`，OALink 未运行或无响应时自动重启任务 |
 | `Dockerfile` / `compose.yaml` / `.dockerignore` | 容器化部署：镜像只包含 `oalink.mjs`，配置在运行时注入 |
 | `.env.example` | 环境变量示例（复制为 `.env` 后填写自己的密钥） |
+| `.gitattributes` | 保证 `.sh` / `.service` / `.plist` 在所有平台都是 LF 换行，`.ps1` 为 CRLF |
 | `.gitignore` | 防止 `.env`、密钥、日志等本地敏感信息被提交 |
 | `README.md` / `README.en.md` | 中文 / 英文文档 |
 

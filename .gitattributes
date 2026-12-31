@@ -1,0 +1,8 @@
+# LF for files consumed by Linux/macOS tools (shell, systemd, launchd).
+*.sh text eol=lf
+*.service text eol=lf
+*.plist text eol=lf
+*.mjs text eol=lf
+.env.example text eol=lf
+# PowerShell scripts: CRLF on Windows checkouts (files carry a UTF-8 BOM for PowerShell 5.1).
+*.ps1 text eol=crlf

@@ -1,0 +1,25 @@
+# OALink systemd unit (Linux)
+#
+# Install (run from the repo directory):
+#   sudo sed "s|/opt/oalink|$PWD|g; s|/usr/bin/node|$(command -v node)|g" oalink.service > /etc/systemd/system/oalink.service
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now oalink
+#
+# Configuration is read from .env in WorkingDirectory (see .env.example).
+[Unit]
+Description=OALink - Anthropic Messages API to OpenAI Chat Completions proxy
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/oalink
+ExecStart=/usr/bin/node --env-file=.env oalink.mjs
+Restart=on-failure
+RestartSec=3
+# Graceful shutdown: OALink handles SIGTERM and closes active connections.
+KillSignal=SIGTERM
+TimeoutStopSec=10
+
+[Install]
+WantedBy=multi-user.target

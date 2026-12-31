@@ -15,7 +15,9 @@ command -v node >/dev/null 2>&1 || { echo "未找到 Node.js，请先安装 Node
 major=$(node -p 'process.versions.node.split(".")[0]')
 [ "$major" -ge 20 ] || { echo "当前 Node.js 版本为 $(node --version)，需要 20 或更高版本。"; exit 1; }
 
-port=$(grep -E '^[[:space:]]*OALINK_PORT[[:space:]]*=' .env | tail -1 | cut -d= -f2 | tr -d ' \r' || true)
+# 读取 .env 中的端口（去掉可能存在的 CR，避免在 Windows 上编辑过的 .env 解析出错）
+env_get() { grep -E "^[[:space:]]*$1[[:space:]]*=" .env | tail -1 | cut -d= -f2- | tr -d ' \r' || true; }
+port=$(env_get OALINK_PORT)
 port=${port:-8787}
 url="http://127.0.0.1:${port}/healthz"
 
@@ -26,7 +28,7 @@ if healthy; then
     exit 0
 fi
 
-if grep -qE '^OPENAI_API_KEY=sk-your-upstream-key[[:space:]]*$' .env; then
+if [ "$(env_get OPENAI_API_KEY)" = "sk-your-upstream-key" ]; then
     echo "提示：.env 中的 OPENAI_API_KEY 仍是示例占位符，请确认已填入真实密钥。"
 fi
 

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  OALink launchd agent (macOS). Install from the repo directory:
+    sed "s|/opt/oalink|$PWD|g; s|/usr/local/bin/node|$(command -v node)|g" \
+      com.oalink.proxy.plist > ~/Library/LaunchAgents/com.oalink.proxy.plist
+    launchctl load -w ~/Library/LaunchAgents/com.oalink.proxy.plist
+  Logs go to logs/oalink.out.log and logs/oalink.err.log.
+-->
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>com.oalink.proxy</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/usr/local/bin/node</string>
+		<string>--env-file=.env</string>
+		<string>oalink.mjs</string>
+	</array>
+	<key>WorkingDirectory</key>
+	<string>/opt/oalink</string>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>KeepAlive</key>
+	<true/>
+	<key>StandardOutPath</key>
+	<string>/opt/oalink/logs/oalink.out.log</string>
+	<key>StandardErrorPath</key>
+	<string>/opt/oalink/logs/oalink.err.log</string>
+</dict>
+</plist>
