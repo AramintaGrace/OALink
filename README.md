@@ -2,13 +2,14 @@
 
 轻量协议转换代理：**把 OpenAI Chat Completions API 转换成 Anthropic Messages API**，供 Claude Code 和任意 OpenAI 兼容上游使用。
 
-Claude Code 只认 Anthropic 协议，它发来的是 `POST /v1/messages`（Anthropic 格式）。OALink 把它翻译成 `POST /chat/completions`（OpenAI 格式）发给你配置的 OpenAI 兼容上游，再把上游返回的 OpenAI 响应翻译回 Anthropic 格式、以 Anthropic SSE 事件流的形式交给 Claude Code。所以对上游而言，OALink 让它「看起来像一个 Anthropic 接口」。
+Claude Code 只认 Anthropic 协议，它发来的是 `POST /v1/messages`（Anthropic 格式）。OALink 把它翻译成 `POST /chat/completions`（OpenAI 格式）发给你配置的 OpenAI 兼容上游，再把上游返回的 OpenAI 响应翻译回 Anthropic 格式、以 Anthropic SSE 事件流的形式交给 Claude Code。所以对上游而言，OALink 让它「看起来像一个 Anthropic 接口」——典型用法就是把 **OpenCode（OpenCode Go / Zen）的 API 接口暴露给 Claude Code 使用**：在 `.env` 里填好 OpenCode 的 `OPENAI_BASE_URL`、`OPENAI_API_KEY`、`OPENAI_MODEL`（以及 `OALINK_SESSION_HEADER=x-opencode-session`），Claude Code 只需要指向本机 OALink 即可，无需关心上游是 OpenAI 兼容协议。
 
 ```text
 Claude Code ── POST /v1/messages (Anthropic 格式) ──▶ OALink ── POST /chat/completions (OpenAI 格式) ──▶ 上游模型
              ◀── Anthropic 格式响应 / SSE 事件流 ────          ◀────── OpenAI 格式响应 ──────
 ```
 
+- **给 Claude Code 当 Anthropic 接口用**：可以把 OpenCode（以及任意 OpenAI 兼容上游）的 API 暴露给 Claude Code，Claude Code 只需指向本机 OALink
 - **零第三方依赖**：Node.js 20+，只有一个运行文件 `oalink.mjs`
 - **流式优先**：完整转换 Anthropic SSE 事件，文本增量实时转发
 - **基础工具调用**：`tool_use` / `tool_result` / `tool_calls` 往返，支持并行工具调用与分片参数
