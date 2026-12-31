@@ -1,34 +1,8 @@
 # OALink
 
-轻量协议转换代理：**把 OpenAI Chat Completions API 转换成 Anthropic Messages API**，供 Claude Code 和任意 OpenAI 兼容上游使用。
+**简体中文** | [English](README.en.md)
 
-Claude Code 只认 Anthropic 协议，它发来的是 `POST /v1/messages`（Anthropic 格式）。OALink 把它翻译成 `POST /chat/completions`（OpenAI 格式）发给你配置的 OpenAI 兼容上游，再把上游返回的 OpenAI 响应翻译回 Anthropic 格式、以 Anthropic SSE 事件流的形式交给 Claude Code。所以对上游而言，OALink 让它「看起来像一个 Anthropic 接口」——典型用法就是把 **OpenCode（OpenCode Go / Zen）的 API 接口暴露给 Claude Code 使用**：在 `.env` 里填好 OpenCode 的 `OPENAI_BASE_URL`、`OPENAI_API_KEY`、`OPENAI_MODEL`（以及 `OALINK_SESSION_HEADER=x-opencode-session`），Claude Code 只需要指向本机 OALink 即可，无需关心上游是 OpenAI 兼容协议。
-
-```text
-Claude Code ── POST /v1/messages (Anthropic 格式) ──▶ OALink ── POST /chat/completions (OpenAI 格式) ──▶ 上游模型
-             ◀── Anthropic 格式响应 / SSE 事件流 ────          ◀────── OpenAI 格式响应 ──────
-```
-
-- **给 Claude Code 当 Anthropic 接口用**：可以把 OpenCode（以及任意 OpenAI 兼容上游）的 API 暴露给 Claude Code，Claude Code 只需指向本机 OALink
-- **零第三方依赖**：Node.js 20+，只有一个运行文件 `oalink.mjs`
-- **流式优先**：完整转换 Anthropic SSE 事件，文本增量实时转发
-- **基础工具调用**：`tool_use` / `tool_result` / `tool_calls` 往返，支持并行工具调用与分片参数
-- **单一上游模型**：所有 Claude 模型名统一覆盖成 `OPENAI_MODEL`
-- **面向兼容服务**：容忍常见 SSE 差异，`stream_options` 被拒绝时自动去掉并重试一次
-
-## 文件
-
-| 文件 | 说明 |
-|---|---|
-| `oalink.mjs` | 全部实现；部署只需要这一个文件 |
-| `oalink.test.mjs` | `node:test` 测试，无第三方依赖 |
-| `start-oalink.ps1` / `start-oalink.sh` | 一键启动脚本：检查 Node、后台启动、等待健康检查（Windows / Linux·macOS） |
-| `run-oalink.ps1` | Windows 任务计划程序使用的隐藏启动脚本，把日志写入 `logs/` |
-| `watchdog-oalink.ps1` | Windows 看门狗脚本：探测 `/healthz`，OALink 未运行或无响应时自动重启任务 |
-| `Dockerfile` / `compose.yaml` / `.dockerignore` | 容器化部署：镜像只包含 `oalink.mjs`，配置在运行时注入 |
-| `.env.example` | 环境变量示例（复制为 `.env` 后填写自己的密钥） |
-| `.gitignore` | 防止 `.env`、密钥、日志等本地敏感信息被提交 |
-| `README.md` | 本文档 |
+轻量协议转换代理：**把 OpenAI Chat Completions API 转换成 Anthropic Messages API**，供 Claude Code 和任意 OpenAI 兼容上游使用。零第三方依赖，Node.js 20+，只有一个运行文件 `oalink.mjs`。
 
 ## 快速开始
 
@@ -51,6 +25,45 @@ Claude Code ── POST /v1/messages (Anthropic 格式) ──▶ OALink ── 
 脚本会自动完成：首次运行从 `.env.example` 生成 `.env` 并打开/提示编辑；检查 Node.js 版本；在后台启动 `node --env-file=.env oalink.mjs`，日志写入 `logs/`；等待 `/healthz` 通过后打印服务地址；如果 OALink 已在运行则直接提示，不会重复启动。
 
 > PowerShell 默认执行策略可能拦截本地 `.ps1`，如遇拦截可运行 `powershell -ExecutionPolicy Bypass -File .\start-oalink.ps1`。
+
+启动成功会看到：
+
+```text
+[oalink] v1.0.0 已启动: http://127.0.0.1:8787
+[oalink] 上游: https://api.deepseek.com/v1/chat/completions  模型: deepseek-chat
+```
+
+检查服务：
+
+```bash
+curl http://127.0.0.1:8787/healthz
+# {"status":"ok"}
+```
+
+### 让 Claude Code 指向代理
+
+PowerShell：
+
+```powershell
+$env:ANTHROPIC_BASE_URL = "http://127.0.0.1:8787"
+$env:ANTHROPIC_AUTH_TOKEN = "local-token"   # 与 OALINK_API_KEY 保持一致
+claude
+```
+
+bash / zsh：
+
+```bash
+export ANTHROPIC_BASE_URL="http://127.0.0.1:8787"
+export ANTHROPIC_AUTH_TOKEN="local-token"
+claude
+```
+
+说明：
+
+- `ANTHROPIC_AUTH_TOKEN` 会以 `Authorization: Bearer` 发送；Claude Code 使用 `ANTHROPIC_API_KEY` 时则以 `x-api-key` 发送。两种方式 OALink 都接受。
+- 不需要设置 `ANTHROPIC_MODEL`。Claude Code 发来任何模型名，OALink 都会使用 `OPENAI_MODEL` 请求上游；响应中仍回显客户端请求的模型名。
+- Claude Code 的后台/小模型任务同样会使用这一个上游模型。
+- 如果同时设置了 `ANTHROPIC_API_KEY`，Claude Code 可能优先使用它，请确保与 `OALINK_API_KEY` 一致，或清空其中一个。
 
 ### 1. 启动代理（手动方式）
 
@@ -97,45 +110,6 @@ curl http://127.0.0.1:8787/healthz
 
 `compose.yaml` 只把端口映射到宿主机的 `127.0.0.1:8787`，容器内监听 `0.0.0.0`，配置通过 `env_file: .env` 在运行时注入，镜像中不含任何密钥。
 
-启动成功会看到：
-
-```text
-[oalink] v1.0.0 已启动: http://127.0.0.1:8787
-[oalink] 上游: https://api.deepseek.com/v1/chat/completions  模型: deepseek-chat
-```
-
-检查服务：
-
-```bash
-curl http://127.0.0.1:8787/healthz
-# {"status":"ok"}
-```
-
-### 2. 让 Claude Code 指向代理
-
-PowerShell：
-
-```powershell
-$env:ANTHROPIC_BASE_URL = "http://127.0.0.1:8787"
-$env:ANTHROPIC_AUTH_TOKEN = "local-token"   # 与 OALINK_API_KEY 保持一致
-claude
-```
-
-bash / zsh：
-
-```bash
-export ANTHROPIC_BASE_URL="http://127.0.0.1:8787"
-export ANTHROPIC_AUTH_TOKEN="local-token"
-claude
-```
-
-说明：
-
-- `ANTHROPIC_AUTH_TOKEN` 会以 `Authorization: Bearer` 发送；Claude Code 使用 `ANTHROPIC_API_KEY` 时则以 `x-api-key` 发送。两种方式 OALink 都接受。
-- 不需要设置 `ANTHROPIC_MODEL`。Claude Code 发来任何模型名，OALink 都会使用 `OPENAI_MODEL` 请求上游；响应中仍回显客户端请求的模型名。
-- Claude Code 的后台/小模型任务同样会使用这一个上游模型。
-- 如果同时设置了 `ANTHROPIC_API_KEY`，Claude Code 可能优先使用它，请确保与 `OALINK_API_KEY` 一致，或清空其中一个。
-
 ### Windows 常驻运行（可选）
 
 `run-oalink.ps1` 用于让计划任务在后台启动 OALink，并把日志写到 `logs\oalink.out.log` 和 `logs\oalink.err.log`。日志在每次启动时重写。
@@ -172,6 +146,36 @@ Register-ScheduledTask -TaskName 'OALink-Watchdog' -Action $action -Trigger @($a
 ```
 
 看门狗只在需要重启或恢复失败时写日志 `logs\watchdog.log`；正常时静默退出。两个任务均以 `SYSTEM` 运行，因此开机后无需登录即可提供 `127.0.0.1:8787` 服务。
+
+## 功能介绍
+
+Claude Code 只认 Anthropic 协议，它发来的是 `POST /v1/messages`（Anthropic 格式）。OALink 把它翻译成 `POST /chat/completions`（OpenAI 格式）发给你配置的 OpenAI 兼容上游，再把上游返回的 OpenAI 响应翻译回 Anthropic 格式、以 Anthropic SSE 事件流的形式交给 Claude Code。所以对上游而言，OALink 让它「看起来像一个 Anthropic 接口」——典型用法就是把 **OpenCode（OpenCode Go / Zen）的 API 接口暴露给 Claude Code 使用**：在 `.env` 里填好 OpenCode 的 `OPENAI_BASE_URL`、`OPENAI_API_KEY`、`OPENAI_MODEL`（以及 `OALINK_SESSION_HEADER=x-opencode-session`），Claude Code 只需要指向本机 OALink 即可，无需关心上游是 OpenAI 兼容协议。
+
+```text
+Claude Code ── POST /v1/messages (Anthropic 格式) ──▶ OALink ── POST /chat/completions (OpenAI 格式) ──▶ 上游模型
+             ◀── Anthropic 格式响应 / SSE 事件流 ────          ◀────── OpenAI 格式响应 ──────
+```
+
+- **给 Claude Code 当 Anthropic 接口用**：可以把 OpenCode（以及任意 OpenAI 兼容上游）的 API 暴露给 Claude Code，Claude Code 只需指向本机 OALink
+- **零第三方依赖**：Node.js 20+，只有一个运行文件 `oalink.mjs`
+- **流式优先**：完整转换 Anthropic SSE 事件，文本增量实时转发
+- **基础工具调用**：`tool_use` / `tool_result` / `tool_calls` 往返，支持并行工具调用与分片参数
+- **单一上游模型**：所有 Claude 模型名统一覆盖成 `OPENAI_MODEL`
+- **面向兼容服务**：容忍常见 SSE 差异，`stream_options` 被拒绝时自动去掉并重试一次
+
+## 文件
+
+| 文件 | 说明 |
+|---|---|
+| `oalink.mjs` | 全部实现；部署只需要这一个文件 |
+| `oalink.test.mjs` | `node:test` 测试，无第三方依赖 |
+| `start-oalink.ps1` / `start-oalink.sh` | 一键启动脚本：检查 Node、后台启动、等待健康检查（Windows / Linux·macOS） |
+| `run-oalink.ps1` | Windows 任务计划程序使用的隐藏启动脚本，把日志写入 `logs/` |
+| `watchdog-oalink.ps1` | Windows 看门狗脚本：探测 `/healthz`，OALink 未运行或无响应时自动重启任务 |
+| `Dockerfile` / `compose.yaml` / `.dockerignore` | 容器化部署：镜像只包含 `oalink.mjs`，配置在运行时注入 |
+| `.env.example` | 环境变量示例（复制为 `.env` 后填写自己的密钥） |
+| `.gitignore` | 防止 `.env`、密钥、日志等本地敏感信息被提交 |
+| `README.md` / `README.en.md` | 中文 / 英文文档 |
 
 ## 环境变量
 
