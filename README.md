@@ -1,10 +1,12 @@
 # OALink
 
-轻量协议转换代理：**接收 Anthropic Messages API，转发到 OpenAI Chat Completions API，再把响应转回 Anthropic 格式**，供 Claude Code 和任意 OpenAI 兼容上游使用。
+轻量协议转换代理：**把 OpenAI Chat Completions API 转换成 Anthropic Messages API**，供 Claude Code 和任意 OpenAI 兼容上游使用。
+
+Claude Code 只认 Anthropic 协议，它发来的是 `POST /v1/messages`（Anthropic 格式）。OALink 把它翻译成 `POST /chat/completions`（OpenAI 格式）发给你配置的 OpenAI 兼容上游，再把上游返回的 OpenAI 响应翻译回 Anthropic 格式、以 Anthropic SSE 事件流的形式交给 Claude Code。所以对上游而言，OALink 让它「看起来像一个 Anthropic 接口」。
 
 ```text
-Claude Code ── Anthropic /v1/messages (SSE) ──▶ OALink ── OpenAI /chat/completions ──▶ 上游模型
-             ◀──────── 转回 Anthropic 格式 ──────          ◀────── OpenAI 响应 ─────
+Claude Code ── POST /v1/messages (Anthropic 格式) ──▶ OALink ── POST /chat/completions (OpenAI 格式) ──▶ 上游模型
+             ◀── Anthropic 格式响应 / SSE 事件流 ────          ◀────── OpenAI 格式响应 ──────
 ```
 
 - **零第三方依赖**：Node.js 20+，只有一个运行文件 `oalink.mjs`
